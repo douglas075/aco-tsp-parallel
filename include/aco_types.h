@@ -1,162 +1,143 @@
 #ifndef ACO_TYPES_H
 #define ACO_TYPES_H
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <math.h>
-#include <float.h>
-#include <time.h>
-#include <stdbool.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cmath>
+#include <cfloat>
+#include <ctime>
+#include <chrono>
 
 // ============================================================================
 // Configuration Constants
 // ============================================================================
 
-#define MAX_CITIES 1000
-#define MAX_ANTS 1000
-#define MAX_LINE_LENGTH 256
+constexpr int MAX_CITIES = 1000;
+constexpr int MAX_ANTS = 1000;
+constexpr int MAX_LINE_LENGTH = 256;
 
 // ============================================================================
 // ACO Parameters Structure
 // ============================================================================
 
-typedef struct {
-    double alpha;           // Pheromone influence factor
-    double beta;            // Heuristic (distance) influence factor
-    double rho;             // Evaporation rate (0 < rho < 1)
-    double Q;               // Pheromone deposit constant
-    double tau_init;        // Initial pheromone level
-    double tau_min;         // Minimum pheromone (for MMAS)
-    double tau_max;         // Maximum pheromone (for MMAS)
-    int num_ants;           // Number of ants
-    int max_iterations;     // Maximum iterations
-    int seed;               // Random seed for reproducibility
-    bool use_elitist;       // Use elitist ant system
-    int elitist_weight;     // Weight for best ant in elitist system
-} ACOParams;
+struct ACOParams {
+    double alpha = 1.0;           // Pheromone influence factor
+    double beta = 5.0;            // Heuristic (distance) influence factor
+    double rho = 0.5;             // Evaporation rate (0 < rho < 1)
+    double Q = 100.0;             // Pheromone deposit constant
+    double tau_init = 1.0;        // Initial pheromone level
+    double tau_min = 0.0001;      // Minimum pheromone (for MMAS)
+    double tau_max = 10.0;        // Maximum pheromone (for MMAS)
+    int num_ants = 50;            // Number of ants
+    int max_iterations = 1000;    // Maximum iterations
+    unsigned int seed = 42;       // Random seed for reproducibility
+    bool use_elitist = true;      // Use elitist ant system
+    int elitist_weight = 5;       // Weight for best ant in elitist system
+};
 
 // Default parameters
-static inline ACOParams get_default_params() {
-    ACOParams params = {
-        .alpha = 1.0,
-        .beta = 5.0,
-        .rho = 0.5,
-        .Q = 100.0,
-        .tau_init = 1.0,
-        .tau_min = 0.0001,
-        .tau_max = 10.0,
-        .num_ants = 50,
-        .max_iterations = 1000,
-        .seed = 42,
-        .use_elitist = true,
-        .elitist_weight = 5
-    };
-    return params;
+inline ACOParams get_default_params() {
+    return ACOParams{};
 }
 
 // ============================================================================
 // City and Graph Structures
 // ============================================================================
 
-typedef struct {
-    int id;
-    double x;
-    double y;
-} City;
+struct City {
+    int id = 0;
+    double x = 0.0;
+    double y = 0.0;
+};
 
-typedef struct {
-    int num_cities;
+struct TSPGraph {
+    int num_cities = 0;
     City cities[MAX_CITIES];
     double distance[MAX_CITIES][MAX_CITIES];
     double pheromone[MAX_CITIES][MAX_CITIES];
     double heuristic[MAX_CITIES][MAX_CITIES];  // eta = 1/distance
-} TSPGraph;
+};
 
 // ============================================================================
 // Ant Structure
 // ============================================================================
 
-typedef struct {
+struct Ant {
     int tour[MAX_CITIES];       // Tour visited by this ant
     bool visited[MAX_CITIES];   // Visited cities mask
-    int tour_length;            // Number of cities visited
-    double tour_cost;           // Total tour cost (distance)
-    int current_city;           // Current position
-} Ant;
+    int tour_length = 0;        // Number of cities visited
+    double tour_cost = 0.0;     // Total tour cost (distance)
+    int current_city = 0;       // Current position
+};
 
 // ============================================================================
 // Solution and Result Structures
 // ============================================================================
 
-typedef struct {
+struct BestSolution {
     int best_tour[MAX_CITIES];
-    double best_cost;
-    int found_at_iteration;
-} BestSolution;
+    double best_cost = DBL_MAX;
+    int found_at_iteration = -1;
+};
 
-typedef struct {
-    double total_time;          // Total execution time (seconds)
-    double construction_time;   // Tour construction time
-    double update_time;         // Pheromone update time
-    double best_cost;           // Best solution cost
-    int iterations;             // Number of iterations run
-    double convergence[10000];  // Best cost per iteration (for plotting)
-    int convergence_length;
-} ACOResult;
+struct ACOResult {
+    double total_time = 0.0;          // Total execution time (seconds)
+    double construction_time = 0.0;   // Tour construction time
+    double update_time = 0.0;         // Pheromone update time
+    double best_cost = 0.0;           // Best solution cost
+    int iterations = 0;               // Number of iterations run
+    double convergence[10000];        // Best cost per iteration (for plotting)
+    int convergence_length = 0;
+};
 
 // ============================================================================
 // Dynamic TSP Event Structure
 // ============================================================================
 
-typedef enum {
-    EVENT_ADD_CITY,
-    EVENT_REMOVE_CITY,
-    EVENT_CHANGE_DISTANCE,
-    EVENT_BLOCK_EDGE
-} DynamicEventType;
+enum class DynamicEventType {
+    ADD_CITY,
+    REMOVE_CITY,
+    CHANGE_DISTANCE,
+    BLOCK_EDGE
+};
 
-typedef struct {
-    int iteration;              // When to apply the event
-    DynamicEventType type;
-    int city1;                  // Affected city or edge endpoint
-    int city2;                  // Second edge endpoint (for edge events)
-    double new_value;           // New distance (for CHANGE_DISTANCE)
-    double x, y;                // Coordinates (for ADD_CITY)
-} DynamicEvent;
+struct DynamicEvent {
+    int iteration = 0;              // When to apply the event
+    DynamicEventType type = DynamicEventType::ADD_CITY;
+    int city1 = 0;                  // Affected city or edge endpoint
+    int city2 = 0;                  // Second edge endpoint (for edge events)
+    double new_value = 0.0;         // New distance (for CHANGE_DISTANCE)
+    double x = 0.0, y = 0.0;        // Coordinates (for ADD_CITY)
+};
 
-typedef struct {
+struct DynamicScenario {
     DynamicEvent events[1000];
-    int num_events;
-} DynamicScenario;
+    int num_events = 0;
+};
 
 // ============================================================================
-// Utility Macros
+// Utility Functions (replacing macros for type safety)
 // ============================================================================
 
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
-#define MAX(a, b) ((a) > (b) ? (a) : (b))
-#define CLAMP(x, lo, hi) MIN(MAX(x, lo), hi)
+template<typename T>
+inline T aco_min(T a, T b) { return (a < b) ? a : b; }
+
+template<typename T>
+inline T aco_max(T a, T b) { return (a > b) ? a : b; }
+
+template<typename T>
+inline T aco_clamp(T x, T lo, T hi) { return aco_min(aco_max(x, lo), hi); }
 
 // ============================================================================
 // Timer Utilities
 // ============================================================================
 
-#ifdef _WIN32
-#include <windows.h>
-static inline double get_time() {
-    LARGE_INTEGER freq, counter;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&counter);
-    return (double)counter.QuadPart / freq.QuadPart;
+inline double get_time() {
+    using namespace std::chrono;
+    auto now = high_resolution_clock::now();
+    auto duration = now.time_since_epoch();
+    return duration_cast<nanoseconds>(duration).count() * 1e-9;
 }
-#else
-#include <sys/time.h>
-static inline double get_time() {
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return tv.tv_sec + tv.tv_usec * 1e-6;
-}
-#endif
 
 #endif // ACO_TYPES_H

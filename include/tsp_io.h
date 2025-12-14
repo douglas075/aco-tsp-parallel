@@ -2,6 +2,12 @@
 #define TSP_IO_H
 
 #include "aco_types.h"
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <iostream>
+#include <iomanip>
+#include <random>
 
 // ============================================================================
 // TSPLIB File Parser
@@ -11,34 +17,38 @@
  * Parse a TSPLIB format file
  * Supports NODE_COORD_SECTION with EUC_2D distance
  */
-static inline int parse_tsplib(const char* filename, TSPGraph* graph) {
-    FILE* file = fopen(filename, "r");
-    if (!file) {
-        fprintf(stderr, "Error: Cannot open file %s\n", filename);
+inline int parse_tsplib(const char* filename, TSPGraph* graph) {
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        std::cerr << "Error: Cannot open file " << filename << std::endl;
         return -1;
     }
 
-    char line[MAX_LINE_LENGTH];
+    std::string line;
     bool reading_coords = false;
     graph->num_cities = 0;
 
-    while (fgets(line, sizeof(line), file)) {
-        // Remove newline
-        line[strcspn(line, "\n\r")] = 0;
+    while (std::getline(file, line)) {
+        // Remove trailing whitespace
+        while (!line.empty() && (line.back() == '\r' || line.back() == '\n' || line.back() == ' ')) {
+            line.pop_back();
+        }
 
-        if (strstr(line, "DIMENSION")) {
-            sscanf(line, "DIMENSION : %d", &graph->num_cities);
-            if (graph->num_cities == 0) {
-                sscanf(line, "DIMENSION: %d", &graph->num_cities);
+        if (line.find("DIMENSION") != std::string::npos) {
+            std::size_t pos = line.find(':');
+            if (pos != std::string::npos) {
+                graph->num_cities = std::stoi(line.substr(pos + 1));
             }
-        } else if (strstr(line, "NODE_COORD_SECTION")) {
+        } else if (line.find("NODE_COORD_SECTION") != std::string::npos) {
             reading_coords = true;
-        } else if (strstr(line, "EOF") || strstr(line, "EDGE_WEIGHT_SECTION")) {
+        } else if (line.find("EOF") != std::string::npos || 
+                   line.find("EDGE_WEIGHT_SECTION") != std::string::npos) {
             break;
         } else if (reading_coords) {
+            std::istringstream iss(line);
             int id;
             double x, y;
-            if (sscanf(line, "%d %lf %lf", &id, &x, &y) == 3) {
+            if (iss >> id >> x >> y) {
                 int idx = id - 1;  // Convert to 0-based index
                 if (idx >= 0 && idx < MAX_CITIES) {
                     graph->cities[idx].id = id;
@@ -49,10 +59,10 @@ static inline int parse_tsplib(const char* filename, TSPGraph* graph) {
         }
     }
 
-    fclose(file);
+    file.close();
 
     if (graph->num_cities == 0) {
-        fprintf(stderr, "Error: No cities found in file\n");
+        std::cerr << "Error: No cities found in file" << std::endl;
         return -1;
     }
 
@@ -64,7 +74,7 @@ static inline int parse_tsplib(const char* filename, TSPGraph* graph) {
             } else {
                 double dx = graph->cities[i].x - graph->cities[j].x;
                 double dy = graph->cities[i].y - graph->cities[j].y;
-                graph->distance[i][j] = sqrt(dx * dx + dy * dy);
+                graph->distance[i][j] = std::sqrt(dx * dx + dy * dy);
             }
             // Heuristic = 1/distance (avoid division by zero)
             if (graph->distance[i][j] > 0.0001) {
@@ -75,22 +85,24 @@ static inline int parse_tsplib(const char* filename, TSPGraph* graph) {
         }
     }
 
-    printf("Loaded TSP instance: %d cities\n", graph->num_cities);
+    std::cout << "Loaded TSP instance: " << graph->num_cities << " cities" << std::endl;
     return 0;
 }
 
 /**
  * Generate a random TSP instance
  */
-static inline void generate_random_tsp(TSPGraph* graph, int num_cities, 
-                                        double min_coord, double max_coord, int seed) {
-    srand(seed);
+inline void generate_random_tsp(TSPGraph* graph, int num_cities, 
+                                double min_coord, double max_coord, unsigned int seed) {
+    std::mt19937 rng(seed);
+    std::uniform_real_distribution<double> dist(min_coord, max_coord);
+    
     graph->num_cities = num_cities;
 
     for (int i = 0; i < num_cities; i++) {
         graph->cities[i].id = i + 1;
-        graph->cities[i].x = min_coord + (double)rand() / RAND_MAX * (max_coord - min_coord);
-        graph->cities[i].y = min_coord + (double)rand() / RAND_MAX * (max_coord - min_coord);
+        graph->cities[i].x = dist(rng);
+        graph->cities[i].y = dist(rng);
     }
 
     // Calculate distance matrix
@@ -101,7 +113,7 @@ static inline void generate_random_tsp(TSPGraph* graph, int num_cities,
             } else {
                 double dx = graph->cities[i].x - graph->cities[j].x;
                 double dy = graph->cities[i].y - graph->cities[j].y;
-                graph->distance[i][j] = sqrt(dx * dx + dy * dy);
+                graph->distance[i][j] = std::sqrt(dx * dx + dy * dy);
             }
             if (graph->distance[i][j] > 0.0001) {
                 graph->heuristic[i][j] = 1.0 / graph->distance[i][j];
@@ -111,45 +123,45 @@ static inline void generate_random_tsp(TSPGraph* graph, int num_cities,
         }
     }
 
-    printf("Generated random TSP instance: %d cities\n", num_cities);
+    std::cout << "Generated random TSP instance: " << num_cities << " cities" << std::endl;
 }
 
 /**
  * Save solution to file
  */
-static inline void save_solution(const char* filename, int* tour, int num_cities, double cost) {
-    FILE* file = fopen(filename, "w");
-    if (!file) {
-        fprintf(stderr, "Error: Cannot create file %s\n", filename);
+inline void save_solution(const char* filename, int* tour, int num_cities, double cost) {
+    std::ofstream file(filename);
+    if (!file.is_open()) {
+        std::cerr << "Error: Cannot create file " << filename << std::endl;
         return;
     }
 
-    fprintf(file, "TOUR_COST: %.2f\n", cost);
-    fprintf(file, "TOUR:\n");
+    file << "TOUR_COST: " << std::fixed << std::setprecision(2) << cost << std::endl;
+    file << "TOUR:" << std::endl;
     for (int i = 0; i < num_cities; i++) {
-        fprintf(file, "%d\n", tour[i] + 1);  // Convert to 1-based
+        file << (tour[i] + 1) << std::endl;  // Convert to 1-based
     }
-    fprintf(file, "-1\n");
+    file << "-1" << std::endl;
 
-    fclose(file);
+    file.close();
 }
 
 /**
  * Save convergence data for plotting
  */
-static inline void save_convergence(const char* filename, double* data, int length) {
-    FILE* file = fopen(filename, "w");
-    if (!file) {
-        fprintf(stderr, "Error: Cannot create file %s\n", filename);
+inline void save_convergence(const char* filename, double* data, int length) {
+    std::ofstream file(filename);
+    if (!file.is_open()) {
+        std::cerr << "Error: Cannot create file " << filename << std::endl;
         return;
     }
 
-    fprintf(file, "iteration,best_cost\n");
+    file << "iteration,best_cost" << std::endl;
     for (int i = 0; i < length; i++) {
-        fprintf(file, "%d,%.6f\n", i + 1, data[i]);
+        file << (i + 1) << "," << std::fixed << std::setprecision(6) << data[i] << std::endl;
     }
 
-    fclose(file);
+    file.close();
 }
 
 #endif // TSP_IO_H

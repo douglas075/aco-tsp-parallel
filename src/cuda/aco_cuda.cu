@@ -1,5 +1,5 @@
 /**
- * CUDA Parallel ACO for TSP
+ * CUDA Parallel ACO for TSP - C++ Implementation
  * 
  * Parallelization strategies:
  * 1. Ant-level: Each ant runs on a separate thread
@@ -7,11 +7,13 @@
  * 3. Pheromone update: Matrix operations parallelized
  */
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <math.h>
-#include <float.h>
+#include <iostream>
+#include <iomanip>
+#include <string>
+#include <cstdlib>
+#include <cstring>
+#include <cmath>
+#include <cfloat>
 #include <cuda_runtime.h>
 #include <curand_kernel.h>
 
@@ -373,33 +375,29 @@ void free_cuda_context(ACO_CUDA_Context* ctx) {
 // Host-side utility functions (from sequential)
 // ============================================================================
 
-extern "C" {
-
 #include "../../include/aco_types.h"
 #include "../../include/tsp_io.h"
-
-}
 
 // ============================================================================
 // Main ACO CUDA Algorithm
 // ============================================================================
 
-typedef struct {
-    double total_time;
-    double construction_time;
-    double update_time;
-    double best_cost;
-    int iterations;
-    double* convergence;
-    int convergence_length;
-} ACOResult_CUDA;
+struct ACOResult_CUDA {
+    double total_time = 0.0;
+    double construction_time = 0.0;
+    double update_time = 0.0;
+    double best_cost = 0.0;
+    int iterations = 0;
+    double* convergence = nullptr;
+    int convergence_length = 0;
+};
 
 ACOResult_CUDA run_aco_cuda(TSPGraph* graph, ACOParams* params) {
-    ACOResult_CUDA result = {0};
+    ACOResult_CUDA result{};
     int n = graph->num_cities;
     int num_ants = params->num_ants;
     
-    printf("Initializing CUDA ACO...\n");
+    std::cout << "Initializing CUDA ACO..." << std::endl;
     
     // Flatten matrices for GPU
     double* h_distance = (double*)malloc(n * n * sizeof(double));
@@ -453,7 +451,8 @@ ACOResult_CUDA run_aco_cuda(TSPGraph* graph, ACOParams* params) {
     
     cudaEventRecord(start);
     
-    printf("Starting CUDA ACO: %d ants, %d iterations\n", num_ants, params->max_iterations);
+    std::cout << "Starting CUDA ACO: " << num_ants << " ants, " 
+              << params->max_iterations << " iterations" << std::endl;
     
     // Main loop
     for (int iter = 0; iter < params->max_iterations; iter++) {
@@ -530,7 +529,9 @@ ACOResult_CUDA run_aco_cuda(TSPGraph* graph, ACOParams* params) {
         
         // Progress report
         if ((iter + 1) % 100 == 0 || iter == 0) {
-            printf("  Iteration %4d: Best = %.2f\n", iter + 1, best_global_cost);
+            std::cout << "  Iteration " << std::setw(4) << (iter + 1) 
+                      << ": Best = " << std::fixed << std::setprecision(2) 
+                      << best_global_cost << std::endl;
         }
     }
     
@@ -544,9 +545,11 @@ ACOResult_CUDA run_aco_cuda(TSPGraph* graph, ACOParams* params) {
     result.best_cost = best_global_cost;
     result.iterations = params->max_iterations;
     
-    printf("\n=== ACO CUDA Results ===\n");
-    printf("Best tour cost: %.2f\n", best_global_cost);
-    printf("Total time: %.4f seconds\n", result.total_time);
+    std::cout << "\n=== ACO CUDA Results ===" << std::endl;
+    std::cout << "Best tour cost: " << std::fixed << std::setprecision(2) 
+              << best_global_cost << std::endl;
+    std::cout << "Total time: " << std::fixed << std::setprecision(4) 
+              << result.total_time << " seconds" << std::endl;
     
     // Cleanup
     free_cuda_context(&ctx);
@@ -570,16 +573,16 @@ ACOResult_CUDA run_aco_cuda(TSPGraph* graph, ACOParams* params) {
 // ============================================================================
 
 void print_usage(const char* program) {
-    printf("Usage: %s <tsp_file> [options]\n", program);
-    printf("\nOptions:\n");
-    printf("  -n <num_ants>      Number of ants (default: 50)\n");
-    printf("  -i <iterations>    Maximum iterations (default: 1000)\n");
-    printf("  -a <alpha>         Pheromone influence (default: 1.0)\n");
-    printf("  -b <beta>          Heuristic influence (default: 5.0)\n");
-    printf("  -r <rho>           Evaporation rate (default: 0.5)\n");
-    printf("  -s <seed>          Random seed (default: 42)\n");
-    printf("  -c <convergence>   Output file for convergence data\n");
-    printf("  --random <cities>  Generate random TSP instance\n");
+    std::cout << "Usage: " << program << " <tsp_file> [options]" << std::endl;
+    std::cout << "\nOptions:" << std::endl;
+    std::cout << "  -n <num_ants>      Number of ants (default: 50)" << std::endl;
+    std::cout << "  -i <iterations>    Maximum iterations (default: 1000)" << std::endl;
+    std::cout << "  -a <alpha>         Pheromone influence (default: 1.0)" << std::endl;
+    std::cout << "  -b <beta>          Heuristic influence (default: 5.0)" << std::endl;
+    std::cout << "  -r <rho>           Evaporation rate (default: 0.5)" << std::endl;
+    std::cout << "  -s <seed>          Random seed (default: 42)" << std::endl;
+    std::cout << "  -c <convergence>   Output file for convergence data" << std::endl;
+    std::cout << "  --random <cities>  Generate random TSP instance" << std::endl;
 }
 
 int main(int argc, char* argv[]) {
@@ -593,36 +596,37 @@ int main(int argc, char* argv[]) {
     cudaGetDevice(&device);
     cudaDeviceProp prop;
     cudaGetDeviceProperties(&prop, device);
-    printf("Using GPU: %s\n", prop.name);
-    printf("  Compute capability: %d.%d\n", prop.major, prop.minor);
-    printf("  Max threads per block: %d\n", prop.maxThreadsPerBlock);
-    printf("  Multiprocessors: %d\n\n", prop.multiProcessorCount);
+    std::cout << "Using GPU: " << prop.name << std::endl;
+    std::cout << "  Compute capability: " << prop.major << "." << prop.minor << std::endl;
+    std::cout << "  Max threads per block: " << prop.maxThreadsPerBlock << std::endl;
+    std::cout << "  Multiprocessors: " << prop.multiProcessorCount << std::endl << std::endl;
     
     // Parse arguments
-    char* tsp_file = NULL;
-    char* convergence_file = NULL;
+    std::string tsp_file;
+    std::string convergence_file;
     int random_cities = 0;
     ACOParams params = get_default_params();
     
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-n") == 0 && i + 1 < argc) {
-            params.num_ants = atoi(argv[++i]);
-        } else if (strcmp(argv[i], "-i") == 0 && i + 1 < argc) {
-            params.max_iterations = atoi(argv[++i]);
-        } else if (strcmp(argv[i], "-a") == 0 && i + 1 < argc) {
-            params.alpha = atof(argv[++i]);
-        } else if (strcmp(argv[i], "-b") == 0 && i + 1 < argc) {
-            params.beta = atof(argv[++i]);
-        } else if (strcmp(argv[i], "-r") == 0 && i + 1 < argc) {
-            params.rho = atof(argv[++i]);
-        } else if (strcmp(argv[i], "-s") == 0 && i + 1 < argc) {
-            params.seed = atoi(argv[++i]);
-        } else if (strcmp(argv[i], "-c") == 0 && i + 1 < argc) {
+        std::string arg = argv[i];
+        if (arg == "-n" && i + 1 < argc) {
+            params.num_ants = std::stoi(argv[++i]);
+        } else if (arg == "-i" && i + 1 < argc) {
+            params.max_iterations = std::stoi(argv[++i]);
+        } else if (arg == "-a" && i + 1 < argc) {
+            params.alpha = std::stod(argv[++i]);
+        } else if (arg == "-b" && i + 1 < argc) {
+            params.beta = std::stod(argv[++i]);
+        } else if (arg == "-r" && i + 1 < argc) {
+            params.rho = std::stod(argv[++i]);
+        } else if (arg == "-s" && i + 1 < argc) {
+            params.seed = static_cast<unsigned int>(std::stoi(argv[++i]));
+        } else if (arg == "-c" && i + 1 < argc) {
             convergence_file = argv[++i];
-        } else if (strcmp(argv[i], "--random") == 0 && i + 1 < argc) {
-            random_cities = atoi(argv[++i]);
-        } else if (argv[i][0] != '-') {
-            tsp_file = argv[i];
+        } else if (arg == "--random" && i + 1 < argc) {
+            random_cities = std::stoi(argv[++i]);
+        } else if (arg[0] != '-') {
+            tsp_file = arg;
         }
     }
     
@@ -631,28 +635,30 @@ int main(int argc, char* argv[]) {
     
     if (random_cities > 0) {
         generate_random_tsp(&graph, random_cities, 0.0, 1000.0, params.seed);
-    } else if (tsp_file) {
-        if (parse_tsplib(tsp_file, &graph) != 0) {
+    } else if (!tsp_file.empty()) {
+        if (parse_tsplib(tsp_file.c_str(), &graph) != 0) {
             return 1;
         }
     } else {
-        fprintf(stderr, "Error: No TSP file or --random specified\n");
+        std::cerr << "Error: No TSP file or --random specified" << std::endl;
         print_usage(argv[0]);
         return 1;
     }
     
-    printf("=== ACO Parameters ===\n");
-    printf("Ants: %d, Iterations: %d\n", params.num_ants, params.max_iterations);
-    printf("Alpha: %.2f, Beta: %.2f, Rho: %.2f\n", params.alpha, params.beta, params.rho);
-    printf("Seed: %d, Elitist: %s\n\n", params.seed, params.use_elitist ? "yes" : "no");
+    std::cout << "=== ACO Parameters ===" << std::endl;
+    std::cout << "Ants: " << params.num_ants << ", Iterations: " << params.max_iterations << std::endl;
+    std::cout << "Alpha: " << std::fixed << std::setprecision(2) << params.alpha 
+              << ", Beta: " << params.beta << ", Rho: " << params.rho << std::endl;
+    std::cout << "Seed: " << params.seed << ", Elitist: " 
+              << (params.use_elitist ? "yes" : "no") << std::endl << std::endl;
     
     // Run ACO
     ACOResult_CUDA result = run_aco_cuda(&graph, &params);
     
     // Save convergence data
-    if (convergence_file) {
-        save_convergence(convergence_file, result.convergence, result.convergence_length);
-        printf("Convergence data saved to: %s\n", convergence_file);
+    if (!convergence_file.empty()) {
+        save_convergence(convergence_file.c_str(), result.convergence, result.convergence_length);
+        std::cout << "Convergence data saved to: " << convergence_file << std::endl;
     }
     
     if (result.convergence) free(result.convergence);
