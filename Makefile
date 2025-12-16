@@ -11,6 +11,7 @@
 
 # Compilers
 CC = gcc
+CXX = g++
 NVCC = nvcc
 MPICC = mpicc
 
@@ -23,13 +24,12 @@ DATA_DIR = data/static
 # Compiler flags
 CFLAGS = -O3 -Wall -I$(INCLUDE_DIR)
 LDFLAGS = -lm
-OMP_FLAGS = -fopenmp
-NVCC_FLAGS = -O3 -I$(INCLUDE_DIR) -arch=sm_60
+NVCC_FLAGS = -O3 -I$(INCLUDE_DIR) -arch=sm_86
 
 # Targets
-.PHONY: all sequential openmp cuda mpi clean test benchmark help
+.PHONY: all sequential cuda clean test benchmark help
 
-all: sequential openmp cuda
+all: sequential cuda
 
 # Create bin directory
 $(BIN_DIR):
@@ -37,13 +37,8 @@ $(BIN_DIR):
 
 # Sequential version
 sequential: $(BIN_DIR)
-	$(CC) $(CFLAGS) -o $(BIN_DIR)/aco_sequential $(SRC_DIR)/sequential/aco_sequential.c $(LDFLAGS)
+	$(CXX) $(CFLAGS) -o $(BIN_DIR)/aco_sequential $(SRC_DIR)/sequential/aco_sequential.cpp $(LDFLAGS)
 	@echo "Built: $(BIN_DIR)/aco_sequential"
-
-# OpenMP version
-openmp: $(BIN_DIR)
-	$(CC) $(CFLAGS) $(OMP_FLAGS) -o $(BIN_DIR)/aco_openmp $(SRC_DIR)/openmp/aco_openmp.c $(LDFLAGS)
-	@echo "Built: $(BIN_DIR)/aco_openmp"
 
 # CUDA version
 cuda: $(BIN_DIR)

@@ -21,7 +21,7 @@
 // Configuration
 // ============================================================================
 
-#define MAX_CITIES 1000
+#define CUDA_MAX_CITIES 1000
 #define BLOCK_SIZE 256
 #define WARP_SIZE 32
 
@@ -122,7 +122,7 @@ __global__ void construct_step_kernel(
     int base_visited = ant_id * num_cities;
     
     // Calculate probabilities for all unvisited cities
-    double probs[MAX_CITIES];
+    double probs[CUDA_MAX_CITIES];
     double total_prob = 0.0;
     
     for (int j = 0; j < num_cities; j++) {
@@ -630,18 +630,20 @@ int main(int argc, char* argv[]) {
         }
     }
     
-    // Load or generate TSP instance
-    TSPGraph graph;
+    // Load or generate TSP instance (heap allocation due to large size)
+    TSPGraph* graph = new TSPGraph();
     
     if (random_cities > 0) {
-        generate_random_tsp(&graph, random_cities, 0.0, 1000.0, params.seed);
+        generate_random_tsp(graph, random_cities, 0.0, 1000.0, params.seed);
     } else if (!tsp_file.empty()) {
-        if (parse_tsplib(tsp_file.c_str(), &graph) != 0) {
+        if (parse_tsplib(tsp_file.c_str(), graph) != 0) {
+            delete graph;
             return 1;
         }
     } else {
         std::cerr << "Error: No TSP file or --random specified" << std::endl;
         print_usage(argv[0]);
+        delete graph;
         return 1;
     }
     
@@ -653,7 +655,7 @@ int main(int argc, char* argv[]) {
               << (params.use_elitist ? "yes" : "no") << std::endl << std::endl;
     
     // Run ACO
-    ACOResult_CUDA result = run_aco_cuda(&graph, &params);
+    ACOResult_CUDA result = run_aco_cuda(graph, &params);
     
     // Save convergence data
     if (!convergence_file.empty()) {
@@ -662,6 +664,7 @@ int main(int argc, char* argv[]) {
     }
     
     if (result.convergence) free(result.convergence);
+    delete graph;
     
     return 0;
 }
